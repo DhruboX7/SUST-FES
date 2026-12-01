@@ -7,6 +7,13 @@ import type {
   IdentifyApiResponse,
 } from '../types/botanical';
 import {
+  getApiBaseUrl,
+  isNativeAppMissingApiBase,
+  normalizeApiBaseUrl,
+  resolveApiUrl,
+  saveApiBaseUrl,
+} from '../utils/apiConfig';
+import {
   Camera,
   Upload,
   X,
@@ -84,32 +91,62 @@ export const PlantIdentifyView: React.FC = () => {
   const [selectedProfileIdx, setSelectedProfileIdx] = useState(0);
   const [failedThumbUrls, setFailedThumbUrls] = useState<Record<string, boolean>>({});
 
+  const [backendUrlInput, setBackendUrlInput] = useState(() => getApiBaseUrl());
+  const [backendUrlStatus, setBackendUrlStatus] = useState<string | null>(null);
+
+  const checkBackendHealth = async () => {
+    if (isNativeAppMissingApiBase()) {
+      setHealth(null);
+      setApiBackendUnavailable(true);
+      return false;
+    }
+    try {
+      const res = await fetch(resolveApiUrl('/api/health'));
+      const text = await res.text();
+      const parsed = text ? (JSON.parse(text) as HealthApiResponse) : null;
+      if (res.ok && parsed?.ok) {
+        setHealth(parsed);
+        setApiBackendUnavailable(false);
+        setValidationError(null);
+        return true;
+      }
+      setHealth(null);
+      setApiBackendUnavailable(true);
+      return false;
+    } catch {
+      setHealth(null);
+      setApiBackendUnavailable(true);
+      return false;
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-    fetch('/api/health')
-      .then(async (res) => {
-        const text = await res.text();
-        try {
-          const parsed = text ? (JSON.parse(text) as HealthApiResponse) : null;
-          if (active) {
-            if (res.ok && parsed?.ok) {
-              setHealth(parsed);
-              setApiBackendUnavailable(false);
-            } else {
-              setApiBackendUnavailable(true);
-            }
-          }
-        } catch {
-          if (active) setApiBackendUnavailable(true);
-        }
-      })
-      .catch(() => {
-        if (active) setApiBackendUnavailable(true);
-      });
-    return () => {
-      active = false;
-    };
+    void checkBackendHealth();
   }, []);
+
+  const handleConnectBackendUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBackendUrlStatus(null);
+    const trimmed = backendUrlInput.trim();
+    if (!trimmed) {
+      saveApiBaseUrl('');
+      await checkBackendHealth();
+      return;
+    }
+    const normalized = normalizeApiBaseUrl(trimmed);
+    if (!normalized) {
+      setBackendUrlStatus('Enter a valid http:// or https:// server origin.');
+      return;
+    }
+    saveApiBaseUrl(normalized);
+    setBackendUrlInput(normalized);
+    const ok = await checkBackendHealth();
+    if (!ok) {
+      setBackendUrlStatus(`Could not reach ${normalized}/api/health.`);
+    } else {
+      setBackendUrlStatus(null);
+    }
+  };
 
   // Revoke object URLs on unmount
   const photosRef = useRef(photos);
@@ -130,7 +167,9 @@ export const PlantIdentifyView: React.FC = () => {
         setValidationError(`Maximum ${MAX_FILES} photographs per identification run.`);
         break;
       }
-      if (!allowedMimes.has(file.type.toLowerCase())) {
+      const mime = file.type.toLowerCase();
+      const extMatch = /\.(jpe?g|png|webp)$/i.test(file.name);
+      if (!(mime ? allowedMimes.has(mime) : extMatch)) {
         setValidationError(
           `"${file.name}" is not a supported JPEG, PNG, or WebP photograph.`
         );
@@ -193,7 +232,15 @@ export const PlantIdentifyView: React.FC = () => {
         formData.append('organs', p.organ);
       });
 
-      const res = await fetch('/api/identify', {
+      if (isNativeAppMissingApiBase()) {
+        setApiBackendUnavailable(true);
+        setValidationError(
+          'This Android build was packaged without VITE_API_BASE_URL. Rebuild with VITE_API_BASE_URL pointing to your hosted SUST FES Node server to identify plants.'
+        );
+        return;
+      }
+
+      const res = await fetch(resolveApiUrl('/api/identify'), {
         method: 'POST',
         body: formData,
       });
@@ -260,15 +307,38 @@ export const PlantIdentifyView: React.FC = () => {
         </div>
 
         {apiBackendUnavailable && (
-          <div className="mt-4 p-3 rounded-lg bg-[#FEE2E2]/80 dark:bg-[#7F1D1D]/40 border border-[#991B1B]/40 flex items-start gap-2.5 text-xs text-[#991B1B] dark:text-[#FECACA]">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              <strong>Identification Backend Offline on This Host:</strong> The server endpoint{' '}
-              <code className="font-mono px-1 bg-[#FAF9F4]/60 dark:bg-[#142D22] rounded-xs">
-                /api/identify
-              </code>{' '}
-              is unavailable here (this happens on static-only previews). Run via the full-stack Node server (<code className="font-mono">npm run dev</code> or <code className="font-mono">npm start</code>) to analyze images.
+          <div className="mt-4 p-3.5 rounded-lg bg-[#FEE2E2]/80 dark:bg-[#7F1D1D]/40 border border-[#991B1B]/40 space-y-2.5 text-xs text-[#991B1B] dark:text-[#FECACA]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <strong>Identification Backend Offline on This Host:</strong> The server endpoint{' '}
+                <code className="font-mono px-1 bg-[#FAF9F4]/60 dark:bg-[#142D22] rounded-xs">
+                  /api/identify
+                </code>{' '}
+                is unavailable on this origin (for example on GitHub Pages, static-only previews, or an Android build without{' '}
+                <code className="font-mono">VITE_API_BASE_URL</code>). Run the full-stack server (
+                <code className="font-mono">npm run dev</code> / <code className="font-mono">npm start</code> / Vercel) or connect a hosted SUST FES backend URL below.
+              </div>
             </div>
+            <form onSubmit={handleConnectBackendUrl} className="flex flex-col sm:flex-row gap-2 pl-6">
+              <input
+                type="url"
+                value={backendUrlInput}
+                onChange={(e) => setBackendUrlInput(e.target.value)}
+                placeholder="https://your-sust-fes-server.example.com"
+                aria-label="Hosted backend server URL"
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-md border border-[#991B1B]/40 dark:border-[#FECACA]/30 bg-[#FAF9F4] dark:bg-[#142D22] text-[#19382B] dark:text-[#F3F1E8] font-mono text-xs"
+              />
+              <button
+                type="submit"
+                className="px-3.5 h-9 rounded-md bg-[#19382B] hover:bg-[#42684D] text-[#F3F1E8] text-xs font-semibold cursor-pointer shrink-0"
+              >
+                Connect Server
+              </button>
+            </form>
+            {backendUrlStatus && (
+              <div className="pl-6 text-[11px] font-medium">{backendUrlStatus}</div>
+            )}
           </div>
         )}
 

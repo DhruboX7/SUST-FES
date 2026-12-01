@@ -44,6 +44,31 @@ function normalizeOrgan(value: unknown): BotanicalOrgan {
 export function createApiRouter(deps: ApiAppDependencies = {}) {
   const router = express.Router();
 
+  const allowedOrigins = new Set([
+    'https://localhost',
+    'http://localhost',
+    'http://localhost:3000',
+    'capacitor://localhost',
+    'https://dhrubox7.github.io',
+    ...(process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+      : []),
+  ]);
+  router.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
