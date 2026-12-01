@@ -58,6 +58,8 @@ const CgpaCalculatorView = lazyWithRetry(() => import('./components/CgpaCalculat
 const CoverpageGeneratorView = lazyWithRetry(() => import('./components/CoverpageGeneratorView').then((m) => ({ default: m.CoverpageGeneratorView })));
 const BatchFundView = lazyWithRetry(() => import('./components/BatchFundView').then((m) => ({ default: m.BatchFundView })));
 const SpeciesDatabaseView = lazyWithRetry(() => import('./components/SpeciesDatabaseView').then((m) => ({ default: m.SpeciesDatabaseView })));
+const PlantIdentifyView = lazyWithRetry(() => import('./components/PlantIdentifyView').then((m) => ({ default: m.PlantIdentifyView })));
+const SpeciesCompareView = lazyWithRetry(() => import('./components/SpeciesCompareView').then((m) => ({ default: m.SpeciesCompareView })));
 const FieldGalleryView = lazyWithRetry(() => import('./components/FieldGalleryView').then((m) => ({ default: m.FieldGalleryView })));
 const ThesisArchiveView = lazyWithRetry(() => import('./components/ThesisArchiveView').then((m) => ({ default: m.ThesisArchiveView })));
 const FacultyDirectoryView = lazyWithRetry(() => import('./components/FacultyDirectoryView').then((m) => ({ default: m.FacultyDirectoryView })));
@@ -426,7 +428,9 @@ function AppContent() {
               <Route path="/tools/coverpage" element={<CoverpageGeneratorView />} />
               <Route path="/tools/batch-fund" element={<BatchFundView />} />
 
-              {/* 9. Tree Species Database */}
+              {/* 9. Tree Species Database & Live Botanical Tools */}
+              <Route path="/identify" element={<PlantIdentifyView />} />
+              <Route path="/compare" element={<SpeciesCompareView />} />
               <Route path="/species" element={<SpeciesDatabaseView />} />
 
               {/* 10. Field Excursion & Research Gallery */}

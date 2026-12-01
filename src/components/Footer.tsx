@@ -48,6 +48,12 @@ export const Footer: React.FC = () => {
             <Link to="/notices" className="min-h-[38px] px-2 inline-flex items-center hover:text-[#F3F1E8] transition-colors">
               {t('notices')}
             </Link>
+            <Link to="/identify" className="min-h-[38px] px-2 inline-flex items-center hover:text-[#F3F1E8] transition-colors">
+              {t('identifyPlant')}
+            </Link>
+            <Link to="/compare" className="min-h-[38px] px-2 inline-flex items-center hover:text-[#F3F1E8] transition-colors">
+              {t('compareSpecies')}
+            </Link>
             <Link to="/species" className="min-h-[38px] px-2 inline-flex items-center hover:text-[#F3F1E8] transition-colors">
               {t('species')}
             </Link>
