@@ -2,9 +2,6 @@ import express from 'express';
 import multer from 'multer';
 import type {
   BotanicalOrgan,
-  BotanicalProfile,
-  CompareSearchResponse,
-  CompareSpeciesResponse,
   HealthApiResponse,
   IdentifyApiResponse,
 } from '../src/types/botanical.ts';
@@ -14,10 +11,6 @@ import {
   MAX_IMAGE_FILES,
   validateUploadedImageBuffer,
 } from './security.ts';
-import {
-  fetchFullBotanicalProfile,
-  searchExternalSpecies,
-} from './taxonomyAndEnricher.ts';
 import {
   buildIdentificationConsensus,
   identifyWithInaturalistCv,
@@ -41,8 +34,6 @@ export interface ApiAppDependencies {
   runPlantNet?: (images: UploadedImageInput[]) => Promise<ProviderRunResult>;
   runPlantId?: (images: UploadedImageInput[]) => Promise<ProviderRunResult>;
   runInaturalistCv?: (primary: UploadedImageInput) => Promise<ProviderRunResult>;
-  searchSpecies?: typeof searchExternalSpecies;
-  getSpeciesProfile?: (name: string) => Promise<BotanicalProfile>;
 }
 
 function normalizeOrgan(value: unknown): BotanicalOrgan {
@@ -67,12 +58,6 @@ export function createApiRouter(deps: ApiAppDependencies = {}) {
     keyPrefix: 'identify',
   });
 
-  const compareLimiter = createRateLimiter({
-    windowMs: 60_000,
-    maxRequests: 45,
-    keyPrefix: 'compare',
-  });
-
   const runPlantNet =
     deps.runPlantNet ||
     ((images: UploadedImageInput[]) =>
@@ -85,8 +70,6 @@ export function createApiRouter(deps: ApiAppDependencies = {}) {
     deps.runInaturalistCv ||
     ((img: UploadedImageInput) =>
       identifyWithInaturalistCv(img, process.env.INATURALIST_API_TOKEN));
-  const searchSpecies = deps.searchSpecies || searchExternalSpecies;
-  const getSpeciesProfile = deps.getSpeciesProfile || fetchFullBotanicalProfile;
 
   router.get('/health', (_req, res) => {
     const payload: HealthApiResponse = {
@@ -214,82 +197,6 @@ export function createApiRouter(deps: ApiAppDependencies = {}) {
       }
     }
   );
-
-  router.get('/compare/search', compareLimiter, async (req, res) => {
-    try {
-      const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      if (q.length < 2 || q.length > 120) {
-        res.status(400).json({
-          ok: false,
-          error: 'Search query must be between 2 and 120 characters.',
-        });
-        return;
-      }
-
-      const results = await searchSpecies(q);
-      const payload: CompareSearchResponse = {
-        ok: true,
-        query: q,
-        results,
-        timestamp: new Date().toISOString(),
-      };
-      res.json(payload);
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Unable to query external botanical registries right now.',
-      });
-    }
-  });
-
-  router.get('/compare/species', compareLimiter, async (req, res) => {
-    try {
-      const singleName = typeof req.query.name === 'string' ? req.query.name.trim() : '';
-      const multiNames = typeof req.query.names === 'string' ? req.query.names.trim() : '';
-
-      if (multiNames) {
-        const list = multiNames
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 4);
-        if (list.length === 0) {
-          res.status(400).json({ ok: false, error: 'Provide at least one species name.' });
-          return;
-        }
-        const profiles = await Promise.all(list.map((n) => getSpeciesProfile(n)));
-        res.json({ ok: true, profiles });
-        return;
-      }
-
-      if (!singleName || singleName.length < 2 || singleName.length > 150) {
-        res.status(400).json({
-          ok: false,
-          error: 'Species scientific name parameter "name" is required (2–150 characters).',
-        });
-        return;
-      }
-
-      const profile = await getSpeciesProfile(singleName);
-      const payload: CompareSpeciesResponse = {
-        ok: true,
-        queryName: singleName,
-        profile,
-      };
-      res.json(payload);
-    } catch (err) {
-      res.status(500).json({
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Failed to retrieve species profile from external botanical APIs.',
-      });
-    }
-  });
 
   return router;
 }

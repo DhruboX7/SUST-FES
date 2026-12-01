@@ -288,7 +288,7 @@ test('buildIdentificationConsensus handles missing API credentials honestly with
   assert.equal(out.primaryProfile, null);
 });
 
-test('Express API routes validate uploads, report health, and serve comparison data', async () => {
+test('Express API routes validate uploads, report health, and return JSON identification results', async () => {
   const app = createApiApp({
     runPlantNet: async () => ({
       status: { provider: 'plantnet', label: 'Pl@ntNet', status: 'unconfigured', durationMs: 0, candidateCount: 0 },
@@ -302,24 +302,6 @@ test('Express API routes validate uploads, report health, and serve comparison d
       status: { provider: 'inaturalist', label: 'iNaturalist Computer Vision', status: 'unconfigured', durationMs: 0, candidateCount: 0 },
       candidates: [],
     }),
-    searchSpecies: async (q) => [
-      {
-        canonicalName: 'Shorea robusta',
-        acceptedScientificName: 'Shorea robusta C.F.Gaertn.',
-        authorship: 'C.F.Gaertn.',
-        family: 'Dipterocarpaceae',
-        genus: 'Shorea',
-        englishNames: ['Sal Tree'],
-        banglaNames: ['শাল', 'গজারি'],
-        matchedQueryName: q,
-        isSynonymResolved: false,
-        gbifKey: 3189649,
-        inatTaxonId: 344061,
-        thumbnailUrl: null,
-        sourceLabel: 'GBIF Backbone',
-      },
-    ],
-    getSpeciesProfile: async (name) => makeStubProfile(name),
   });
 
   const server = http.createServer(app);
@@ -335,11 +317,13 @@ test('Express API routes validate uploads, report health, and serve comparison d
     assert.equal(healthJson.ok, true);
     assert.ok(healthJson.verificationApis.includes('World Flora Online (WFO)'));
 
-    // 2. Spoofed image upload is rejected with HTTP 400
+    // 2. Spoofed image upload is rejected with HTTP 400 JSON
     const badForm = new FormData();
     badForm.append('images', new Blob([Buffer.from('not-an-image-'.repeat(60))], { type: 'image/jpeg' }), 'fake.jpg');
     const badIdentify = await fetch(`${baseUrl}/api/identify`, { method: 'POST', body: badForm });
     assert.equal(badIdentify.status, 400);
+    const badJson = (await badIdentify.json()) as { ok: boolean; error: string };
+    assert.equal(badJson.ok, false);
 
     // 3. Valid JPEG upload reaches providers & reports unconfigured status cleanly
     const goodForm = new FormData();
@@ -350,20 +334,6 @@ test('Express API routes validate uploads, report health, and serve comparison d
     const identifyJson = (await goodIdentify.json()) as { ok: boolean; consensus: { certaintyLevel: string } };
     assert.equal(identifyJson.ok, true);
     assert.equal(identifyJson.consensus.certaintyLevel, 'insufficient_evidence');
-
-    // 4. Compare search endpoint works with Bangla query
-    const searchRes = await fetch(`${baseUrl}/api/compare/search?q=${encodeURIComponent('শাল')}`);
-    assert.equal(searchRes.status, 200);
-    const searchJson = (await searchRes.json()) as { ok: boolean; results: Array<{ canonicalName: string }> };
-    assert.equal(searchJson.ok, true);
-    assert.equal(searchJson.results[0].canonicalName, 'Shorea robusta');
-
-    // 5. Compare species batch endpoint
-    const spRes = await fetch(`${baseUrl}/api/compare/species?names=${encodeURIComponent('Shorea robusta,Tectona grandis')}`);
-    assert.equal(spRes.status, 200);
-    const spJson = (await spRes.json()) as { ok: boolean; profiles: BotanicalProfile[] };
-    assert.equal(spJson.ok, true);
-    assert.equal(spJson.profiles.length, 2);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

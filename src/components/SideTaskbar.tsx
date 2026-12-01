@@ -29,7 +29,6 @@ import {
   FileBadge,
   Wallet,
   Microscope,
-  GitCompare,
 } from 'lucide-react';
 
 interface SideTaskbarProps {
@@ -185,7 +184,7 @@ export const SideTaskbar: React.FC<SideTaskbarProps> = ({
         labelKey: 'navGroupForestry',
         fallbackLabel: 'Forestry & Research',
         icon: Trees,
-        matchPaths: ['/identify', '/compare', '/species', '/gallery', '/theses'],
+        matchPaths: ['/identify', '/species', '/gallery', '/theses'],
         items: [
           {
             id: 'identify',
@@ -195,15 +194,6 @@ export const SideTaskbar: React.FC<SideTaskbarProps> = ({
             descEn: 'Multi-AI vision ID & botanical verification',
             descBn: 'ছবি থেকে উদ্ভিদ শনাক্তকরণ ও যাচাই',
             icon: Microscope,
-          },
-          {
-            id: 'compare',
-            to: '/compare',
-            labelKey: 'compareSpecies',
-            fallbackLabel: 'Compare Species',
-            descEn: 'Live taxonomic & morphological matrix',
-            descBn: 'পাশাপাশি উদ্ভিদ বৈশিষ্ট্য তুলনা',
-            icon: GitCompare,
           },
           {
             id: 'species',
@@ -294,7 +284,6 @@ export const SideTaskbar: React.FC<SideTaskbarProps> = ({
     }
     if (
       current.startsWith('/identify') ||
-      current.startsWith('/compare') ||
       current.startsWith('/species') ||
       current.startsWith('/gallery') ||
       current.startsWith('/theses')

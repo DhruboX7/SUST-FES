@@ -13,7 +13,6 @@ import {
   FileBadge,
   Wallet,
   Microscope,
-  GitCompare,
 } from 'lucide-react';
 
 export const QuickNavHub: React.FC = () => {
@@ -67,14 +66,6 @@ export const QuickNavHub: React.FC = () => {
       icon: Microscope,
       accentBg: 'bg-[#D1FAE5]/70 dark:bg-[#064E3B]/55',
       accentText: 'text-[#065F46] dark:text-[#A7F3D0]',
-    },
-    {
-      to: '/compare',
-      label: t('compareSpecies'),
-      desc: t('quickNavCompareDesc'),
-      icon: GitCompare,
-      accentBg: 'bg-[#42684D]/15 dark:bg-[#42684D]/35',
-      accentText: 'text-[#19382B] dark:text-[#BBC4A6]',
     },
     {
       to: '/species',

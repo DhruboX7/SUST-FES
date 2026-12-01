@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type {
   BotanicalOrgan,
   BotanicalProfile,
@@ -8,24 +7,17 @@ import type {
   IdentifyApiResponse,
 } from '../types/botanical';
 import {
-  getStoredCompareProfiles,
-  upsertCompareProfile,
-} from '../utils/botanicalCompareStorage';
-import {
   Camera,
   Upload,
   X,
   Microscope,
   AlertTriangle,
-  CheckCircle2,
   ExternalLink,
-  GitCompare,
   Sparkles,
   Leaf,
   MapPin,
   Info,
   Loader2,
-  ArrowRight,
   Trees,
 } from 'lucide-react';
 
@@ -79,31 +71,40 @@ function certaintyStyles(level: CertaintyLevel): {
 }
 
 export const PlantIdentifyView: React.FC = () => {
-  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const [health, setHealth] = useState<HealthApiResponse | null>(null);
+  const [apiBackendUnavailable, setApiBackendUnavailable] = useState(false);
   const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<IdentifyApiResponse | null>(null);
   const [selectedProfileIdx, setSelectedProfileIdx] = useState(0);
-  const [compareNames, setCompareNames] = useState<string[]>(() =>
-    getStoredCompareProfiles().map((p) => p.taxonomy.canonicalName.toLowerCase())
-  );
   const [failedThumbUrls, setFailedThumbUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
     fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: HealthApiResponse | null) => {
-        if (active && data?.ok) setHealth(data);
+      .then(async (res) => {
+        const text = await res.text();
+        try {
+          const parsed = text ? (JSON.parse(text) as HealthApiResponse) : null;
+          if (active) {
+            if (res.ok && parsed?.ok) {
+              setHealth(parsed);
+              setApiBackendUnavailable(false);
+            } else {
+              setApiBackendUnavailable(true);
+            }
+          }
+        } catch {
+          if (active) setApiBackendUnavailable(true);
+        }
       })
       .catch(() => {
-        // Ignore silent status check failures
+        if (active) setApiBackendUnavailable(true);
       });
     return () => {
       active = false;
@@ -196,11 +197,23 @@ export const PlantIdentifyView: React.FC = () => {
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
+
+      const rawBody = await res.text();
+      let data: (IdentifyApiResponse & { error?: string }) | null = null;
+      try {
+        data = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        setApiBackendUnavailable(true);
+        setValidationError(
+          `The plant identification backend endpoint (/api/identify) returned a non-JSON response (HTTP ${res.status}). Make sure the full-stack Node server is running rather than a static-only preview.`
+        );
+        return;
+      }
 
       if (!res.ok || !data?.ok) {
         setValidationError(
-          data?.error || 'Identification request failed. Please inspect your images and retry.'
+          data?.error ||
+            `Identification request failed (HTTP ${res.status}). Please inspect your images and retry.`
         );
         return;
       }
@@ -217,23 +230,12 @@ export const PlantIdentifyView: React.FC = () => {
     }
   };
 
-  const handleAddToCompare = (profile: BotanicalProfile, openCompare = false) => {
-    const updated = upsertCompareProfile(profile);
-    setCompareNames(updated.map((p) => p.taxonomy.canonicalName.toLowerCase()));
-    if (openCompare) {
-      navigate('/compare');
-    }
-  };
-
   const availableProfiles: BotanicalProfile[] = result
     ? [result.primaryProfile, ...result.alternateProfiles].filter(
         (p): p is BotanicalProfile => Boolean(p)
       )
     : [];
   const activeProfile = availableProfiles[selectedProfileIdx] || null;
-  const activeInCompare = activeProfile
-    ? compareNames.includes(activeProfile.taxonomy.canonicalName.toLowerCase())
-    : false;
 
   const anyVisionConfigured =
     health && (health.providers.plantnet || health.providers.plantid || health.providers.inaturalistCv);
@@ -242,33 +244,33 @@ export const PlantIdentifyView: React.FC = () => {
     <div className="space-y-6">
       {/* Header */}
       <header className="bg-[#FAF9F4] dark:bg-[#19382B] rounded-lg border border-[#BBC4A6] dark:border-[#BBC4A6]/20 p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-3xl">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#987453] dark:text-[#BBC4A6]">
-              <Microscope className="w-3.5 h-3.5" />
-              <span>Multi-Provider Visual Determination &amp; Taxonomic Verification</span>
-            </div>
-            <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[#19382B] dark:text-[#F3F1E8]">
-              Identify a Plant
-            </h1>
-            <p className="text-sm text-[#42684D] dark:text-[#BBC4A6] leading-relaxed">
-              Upload one or multiple field photographs of leaves (simple or compound), whole trees,
-              bark, flowers, fruits, seeds, or twigs. Identifications are cross-verified across
-              external taxonomic and Bangladesh occurrence registries without inventing missing traits.
-            </p>
+        <div className="space-y-1.5 max-w-3xl">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#987453] dark:text-[#BBC4A6]">
+            <Microscope className="w-3.5 h-3.5" />
+            <span>Multi-Provider Visual Determination &amp; Taxonomic Verification</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('/compare')}
-              className="inline-flex items-center gap-2 px-3.5 min-h-[40px] rounded-lg border border-[#BBC4A6] dark:border-[#BBC4A6]/30 bg-[#F3F1E8] dark:bg-[#142D22] text-xs font-semibold text-[#19382B] dark:text-[#F3F1E8] hover:border-[#42684D] transition-colors cursor-pointer"
-            >
-              <GitCompare className="w-4 h-4 text-[#42684D] dark:text-[#8A9C74]" />
-              <span>Compare Species ({compareNames.length})</span>
-            </button>
-          </div>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-bold text-[#19382B] dark:text-[#F3F1E8]">
+            Identify a Plant
+          </h1>
+          <p className="text-sm text-[#42684D] dark:text-[#BBC4A6] leading-relaxed">
+            Upload one or multiple field photographs of leaves (simple or compound), whole trees,
+            bark, flowers, fruits, seeds, or twigs. Identifications are cross-verified across
+            external taxonomic and Bangladesh occurrence registries without inventing missing traits.
+          </p>
         </div>
+
+        {apiBackendUnavailable && (
+          <div className="mt-4 p-3 rounded-lg bg-[#FEE2E2]/80 dark:bg-[#7F1D1D]/40 border border-[#991B1B]/40 flex items-start gap-2.5 text-xs text-[#991B1B] dark:text-[#FECACA]">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <strong>Identification Backend Offline on This Host:</strong> The server endpoint{' '}
+              <code className="font-mono px-1 bg-[#FAF9F4]/60 dark:bg-[#142D22] rounded-xs">
+                /api/identify
+              </code>{' '}
+              is unavailable here (this happens on static-only previews). Run via the full-stack Node server (<code className="font-mono">npm run dev</code> or <code className="font-mono">npm start</code>) to analyze images.
+            </div>
+          </div>
+        )}
 
         {/* Live Provider & Verification Status Strip */}
         {health && (
@@ -759,39 +761,6 @@ export const PlantIdentifyView: React.FC = () => {
                       </span>
                     </div>
                   )}
-
-                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleAddToCompare(activeProfile, false)}
-                      className={`inline-flex items-center gap-2 px-4 min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        activeInCompare
-                          ? 'bg-[#EAE7DA] dark:bg-[#142D22] text-[#19382B] dark:text-[#F3F1E8] border border-[#42684D]'
-                          : 'bg-[#19382B] hover:bg-[#42684D] dark:bg-[#42684D] dark:hover:bg-[#8A9C74] text-[#F3F1E8]'
-                      }`}
-                    >
-                      {activeInCompare ? (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 text-[#42684D] dark:text-[#8A9C74]" />
-                          <span>Added to Compare Queue</span>
-                        </>
-                      ) : (
-                        <>
-                          <GitCompare className="w-4 h-4" />
-                          <span>Add to Species Comparison</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleAddToCompare(activeProfile, true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg border border-[#BBC4A6] dark:border-[#BBC4A6]/30 text-xs font-semibold text-[#19382B] dark:text-[#F3F1E8] hover:border-[#42684D] cursor-pointer"
-                    >
-                      <span>Open Compare View</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
 
                 {/* Verified Reference Specimen Image */}

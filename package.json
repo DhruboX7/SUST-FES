@@ -7,10 +7,10 @@
     "dev": "tsx server.ts",
     "build": "vite build",
     "postbuild": "node scripts/postbuild-copy.mjs",
-    "preview": "vite preview --port 3000 --host 0.0.0.0",
+    "preview": "NODE_ENV=production node server.ts",
     "start": "node server.ts",
     "server": "node server.ts",
-    "serve": "vite preview --port 3000 --host 0.0.0.0",
+    "serve": "NODE_ENV=production node server.ts",
     "lint": "tsc --noEmit",
     "validate": "node scripts/validate-data.mjs",
     "test": "node --test scripts/test-grading.mjs scripts/test-routine-parser.mjs && tsx --test scripts/test-routine-strict.mjs scripts/test-botanical-api.ts"
