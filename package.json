@@ -1,0 +1,44 @@
+{
+  "name": "sust-fes-library",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node scripts/verify-dist.mjs",
+    "preview": "node server.js",
+    "start": "node server.js",
+    "serve": "node server.js",
+    "lint": "node scripts/verify-dist.mjs --lint",
+    "validate": "node scripts/verify-dist.mjs --validate"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "express": "^5.3.0",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^0.546.0",
+    "multer": "^2.5.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-router-dom": "^7.18.5",
+    "vite": "^8.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
