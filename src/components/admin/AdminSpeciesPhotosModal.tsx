@@ -401,6 +401,131 @@ export const AdminSpeciesPhotosModal: React.FC<AdminSpeciesPhotosModalProps> = (
     }
   };
 
+  // 1-Click Pl@ntNet (via GBIF Open Dataset) Search for this species
+  const handleCheckPlantNet = async () => {
+    setIsSyncingFlora(true);
+    setErrorMsg('');
+    try {
+      const url = `https://api.gbif.org/v1/occurrence/search?datasetKey=7a3679ef-5582-4aaa-81f0-8c2545cafc81&scientificName=${encodeURIComponent(
+        species.scientificName
+      )}&mediaType=StillImage&limit=20`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Pl@ntNet query failed');
+      const data = await res.json();
+      const results = data?.results || [];
+      const currentUrls = new Set([primaryUrl, ...morePhotos.map((p) => p.url)]);
+      const toAdd: TreePhoto[] = [];
+
+      for (const occ of results) {
+        for (const m of occ.media || []) {
+          const rawUrl = (m.identifier || '').trim();
+          if (!rawUrl || !rawUrl.includes('bs.plantnet.org/image/')) continue;
+          const imgUrl = rawUrl.replace(/\/image\/[sm]\//, '/image/o/');
+          if (currentUrls.has(imgUrl) || !isMatchedPhotoForSpecies(imgUrl, species.scientificName)) continue;
+
+          currentUrls.add(imgUrl);
+          const desc = `${m.title || ''} ${m.description || ''}`.toLowerCase();
+          let tag: TreePhoto['tag'] = 'general';
+          if (desc.includes('flower')) tag = 'flower';
+          else if (desc.includes('fruit')) tag = 'fruit';
+          else if (desc.includes('leaf')) tag = 'leaf';
+          else if (desc.includes('bark')) tag = 'bark';
+          else if (desc.includes('habit')) tag = 'habit';
+
+          const author = (m.rightsHolder || occ.recordedBy || '').trim();
+          toAdd.push({
+            url: imgUrl,
+            caption: `${species.commonName} (${species.banglaName}) - ${tag.charAt(0).toUpperCase() + tag.slice(1)} Specimen via Pl@ntNet`,
+            tag,
+            credit: author ? `Pl@ntNet · ${author}` : 'Pl@ntNet Community Observation',
+            sourceUrl: occ.references || 'https://plantnet.org/',
+          });
+          if (toAdd.length >= 6) break;
+        }
+        if (toAdd.length >= 6) break;
+      }
+
+      if (toAdd.length > 0) {
+        setMorePhotos((prev) => [...prev, ...toAdd]);
+        showSuccess(`Imported ${toAdd.length} verified botanical plates from Pl@ntNet!`, 4000);
+      } else {
+        showSuccess('No additional Pl@ntNet photos found beyond what is already in the gallery.', 4000);
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Failed to query Pl@ntNet botanical observations.');
+    } finally {
+      setIsSyncingFlora(false);
+    }
+  };
+
+  // 1-Click iNaturalist Research-Grade Search for this species
+  const handleCheckInaturalist = async () => {
+    setIsSyncingFlora(true);
+    setErrorMsg('');
+    try {
+      const taxaRes = await fetch(
+        `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(species.scientificName)}&rank=species&per_page=3`
+      );
+      if (!taxaRes.ok) throw new Error('iNaturalist taxon lookup failed');
+      const taxaData = await taxaRes.json();
+      const taxon =
+        taxaData?.results?.find(
+          (t: any) => t.name?.toLowerCase() === species.scientificName.trim().toLowerCase()
+        ) || taxaData?.results?.[0];
+
+      if (!taxon?.id) {
+        setErrorMsg(`No taxon match found on iNaturalist for "${species.scientificName}".`);
+        return;
+      }
+
+      const obsRes = await fetch(
+        `https://api.inaturalist.org/v1/observations?taxon_id=${taxon.id}&quality_grade=research&photos=true&per_page=15&order_by=votes`
+      );
+      if (!obsRes.ok) throw new Error('iNaturalist observations lookup failed');
+      const obsData = await obsRes.json();
+      const currentUrls = new Set([primaryUrl, ...morePhotos.map((p) => p.url)]);
+      const toAdd: TreePhoto[] = [];
+
+      for (const obs of obsData?.results || []) {
+        const ph = obs.photos?.[0];
+        if (!ph?.url) continue;
+        const imgUrl = ph.url.replace(/\/(square|small|medium|large|original)\./i, '/large.');
+        if (currentUrls.has(imgUrl) || !isMatchedPhotoForSpecies(imgUrl, species.scientificName)) continue;
+
+        currentUrls.add(imgUrl);
+        let tag: TreePhoto['tag'] = 'habit';
+        for (const ann of obs.annotations || []) {
+          if (ann.controlled_attribute_id === 12) {
+            if (ann.controlled_value_id === 13 || ann.controlled_value_id === 15) tag = 'flower';
+            else if (ann.controlled_value_id === 14) tag = 'fruit';
+          }
+        }
+        const observer = obs.user?.name || obs.user?.login || 'Community Observer';
+        toAdd.push({
+          url: imgUrl,
+          caption: `${species.commonName} (${species.banglaName}) - Research Observation via iNaturalist`,
+          tag,
+          credit: `iNaturalist · ${observer}`,
+          sourceUrl: obs.uri || `https://www.inaturalist.org/observations/${obs.id}`,
+        });
+        if (toAdd.length >= 6) break;
+      }
+
+      if (toAdd.length > 0) {
+        setMorePhotos((prev) => [...prev, ...toAdd]);
+        showSuccess(`Imported ${toAdd.length} research-grade photos from iNaturalist!`, 4000);
+      } else {
+        showSuccess('No additional iNaturalist research-grade photos found beyond current gallery.', 4000);
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Failed to query iNaturalist API.');
+    } finally {
+      setIsSyncingFlora(false);
+    }
+  };
+
   // Remove any unmatched or duplicate photos from current species gallery
   const handleRemoveUnmatched = () => {
     const prevPrimary = primaryUrl.trim();
@@ -489,6 +614,7 @@ export const AdminSpeciesPhotosModal: React.FC<AdminSpeciesPhotosModalProps> = (
         caption: p.caption?.trim(),
         tag: p.tag || 'general',
         credit: p.credit?.trim() || photoCredit.trim(),
+        sourceUrl: p.sourceUrl?.trim() || undefined,
       })),
       verifiedAt: new Date().toISOString(),
     };
@@ -570,6 +696,28 @@ export const AdminSpeciesPhotosModal: React.FC<AdminSpeciesPhotosModalProps> = (
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>Wikimedia Commons</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckPlantNet}
+                disabled={isSyncingFlora}
+                className="px-2.5 py-1.5 rounded-md bg-[#42684D] hover:bg-[#19382B] text-[#F3F1E8] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 text-[11px]"
+                title="Fetch botanical plates from Pl@ntNet"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Pl@ntNet</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckInaturalist}
+                disabled={isSyncingFlora}
+                className="px-2.5 py-1.5 rounded-md bg-[#19382B] hover:bg-[#42684D] text-[#F3F1E8] border border-[#BBC4A6]/30 font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 text-[11px]"
+                title="Fetch research-grade observations from iNaturalist"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>iNaturalist</span>
               </button>
 
               <button

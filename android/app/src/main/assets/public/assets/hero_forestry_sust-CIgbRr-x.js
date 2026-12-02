@@ -1,1 +1,0 @@
-var e=new URL(`hero_forestry_sust-CkaDMnVE.webp`,import.meta.url).href;export{e as t};

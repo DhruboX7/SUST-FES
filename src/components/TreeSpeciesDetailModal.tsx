@@ -624,7 +624,11 @@ export const TreeSpeciesDetailModal: React.FC<TreeSpeciesDetailModalProps> = ({
                     >
                       <ExternalLink className="w-3 h-3" />
                       <span>
-                        {activePhoto.sourceUrl.includes('wikimedia')
+                        {activePhoto.sourceUrl.includes('plantnet.org')
+                          ? 'Pl@ntNet'
+                          : activePhoto.sourceUrl.includes('inaturalist.org')
+                          ? 'iNaturalist'
+                          : activePhoto.sourceUrl.includes('wikimedia')
                           ? 'Wikimedia Commons'
                           : activePhoto.sourceUrl.includes('bforest.gov.bd')
                           ? 'Forest Dept (BFIS)'

@@ -52,12 +52,27 @@ export function getOptimizedImageUrl(url?: string | null, width = 600): string {
       }
     }
 
-    // 2. Blogger / Googleusercontent hosted photos (/s1600/, /s2048/, etc.) -> /w<width>/
+    // 2. Pl@ntNet hosted botanical plates (bs.plantnet.org/image/o|<size>/<hash>)
+    if (trimmed.includes('bs.plantnet.org/image/')) {
+      const pnSize = width <= 280 ? 's' : width <= 720 ? 'm' : 'o';
+      return trimmed.replace(/\/image\/(?:s|m|o)\//, `/image/${pnSize}/`);
+    }
+
+    // 3. iNaturalist hosted photos (square|small|medium|large|original.<ext>)
+    if (
+      trimmed.includes('inaturalist-open-data.s3.amazonaws.com/photos/') ||
+      trimmed.includes('static.inaturalist.org/photos/')
+    ) {
+      const inatSize = width <= 260 ? 'small' : width <= 760 ? 'medium' : 'large';
+      return trimmed.replace(/\/(square|small|medium|large|original)\./i, `/${inatSize}.`);
+    }
+
+    // 4. Blogger / Googleusercontent hosted photos (/s1600/, /s2048/, etc.) -> /w<width>/
     if (trimmed.includes('blogger.googleusercontent.com/')) {
       return trimmed.replace(/\/s\d+(?:-c)?\//, `/w${width}/`);
     }
 
-    // 3. Google Drive thumbnail proxy (?id=...&sz=w1200) -> &sz=w<width>
+    // 5. Google Drive thumbnail proxy (?id=...&sz=w1200) -> &sz=w<width>
     if (trimmed.includes('drive.google.com/thumbnail') && /[?&]sz=w\d+/i.test(trimmed)) {
       return trimmed.replace(/([?&]sz=)w\d+/i, `$1w${width}`);
     }

@@ -21,6 +21,8 @@ import { INITIAL_RESOURCE_ARCHIVE } from '../data/coursesData';
 
 const STORAGE_KEY_RESOURCES = 'sust_fes_resources_obe_v2';
 const STORAGE_KEY_SPECIES = 'sust_fes_species_v2';
+const STORAGE_KEY_SPECIES_SYNC_REV = 'sust_fes_species_sync_rev_v1';
+const SPECIES_CATALOG_SYNC_REV = '2026-12-02-plantnet-inat-v1';
 const STORAGE_KEY_GALLERY = 'sust_fes_gallery_v2';
 const STORAGE_KEY_THESES = 'sust_fes_theses_v2';
 const STORAGE_KEY_NOTICES = 'sust_fes_notices_v2';
@@ -227,6 +229,11 @@ const SPECIES_SYNONYM_SLUGS: Record<string, string[]> = {
   'elaeocarpus robustus': ['elaeocarpus_serratus', 'elaeocarpus_floribundus', 'elaeocarpus_robustus'],
   'artocarpus chaplasha': ['artocarpus_chama', 'artocarpus_chaplasha'],
   'magnolia champaca': ['michelia_champaca', 'magnolia_champaca'],
+  'neolamarckia cadamba': ['anthocephalus_chinensis', 'neolamarckia_cadamba'],
+  'pongamia pinnata': ['millettia_pinnata', 'pongamia_pinnata'],
+  'phyllanthus emblica': ['emblica_officinalis', 'phyllanthus_emblica'],
+  'syzygium grande': ['eugenia_grandis', 'syzygium_grande'],
+  'toona ciliata': ['cedrela_toona', 'toona_ciliata'],
 };
 
 const KNOWN_SPECIES_SLUGS = [
@@ -409,6 +416,10 @@ export async function getStoredSpecies(): Promise<TreeSpecies[]> {
       const cleanDefaults = sanitizeObjectArray<TreeSpecies>(defaultData).map(sanitizeSpeciesPhotos);
 
       if (localData.length > 0) {
+        // One-time non-destructive sync of newly enriched default plates when catalog revision advances
+        const currentSyncRev = safeStorageGet(STORAGE_KEY_SPECIES_SYNC_REV);
+        const shouldMergeNewDefaults = currentSyncRev !== SPECIES_CATALOG_SYNC_REV;
+
         // Merge official metadata with local curated photos WITHOUT re-injecting deleted/unmatched plates
         const localMap = new Map<string, TreeSpecies>(localData.map((sp: TreeSpecies) => [sp.id, sp]));
         const mergedList: TreeSpecies[] = [];
@@ -423,10 +434,27 @@ export async function getStoredSpecies(): Promise<TreeSpecies[]> {
             const rawLocalPrimary = typeof local.imageUrl === 'string' ? local.imageUrl.trim() : '';
             const resolvedPrimary =
               rawLocalPrimary === ''
-                ? ''
+                ? (shouldMergeNewDefaults ? (def.imageUrl || '') : '')
                 : isMatchedPhotoForSpecies(rawLocalPrimary, sciName)
                   ? rawLocalPrimary
                   : (def.imageUrl || '');
+
+            let mergedMorePhotos: TreePhoto[] = hasLocalPhotosArray
+              ? [...(local.morePhotos || [])]
+              : [...(def.morePhotos || [])];
+
+            if (shouldMergeNewDefaults && hasLocalPhotosArray && Array.isArray(def.morePhotos)) {
+              const seenPhotoUrls = new Set(
+                [resolvedPrimary, ...mergedMorePhotos.map((p) => (p?.url || '').trim())].filter(Boolean)
+              );
+              for (const defPhoto of def.morePhotos) {
+                const u = (defPhoto?.url || '').trim();
+                if (u && !seenPhotoUrls.has(u)) {
+                  seenPhotoUrls.add(u);
+                  mergedMorePhotos.push(defPhoto);
+                }
+              }
+            }
 
             mergedList.push(
               sanitizeSpeciesPhotos({
@@ -435,7 +463,7 @@ export async function getStoredSpecies(): Promise<TreeSpecies[]> {
                 forestEcosystem: def.forestEcosystem || local.forestEcosystem,
                 photoCredit: local.photoCredit || def.photoCredit,
                 imageUrl: resolvedPrimary,
-                morePhotos: hasLocalPhotosArray ? local.morePhotos : (def.morePhotos || []),
+                morePhotos: mergedMorePhotos,
               })
             );
             localMap.delete(def.id);
@@ -453,6 +481,9 @@ export async function getStoredSpecies(): Promise<TreeSpecies[]> {
           if (prevRaw !== nextRaw) {
             safeStorageSet(STORAGE_KEY_SPECIES, nextRaw);
           }
+          if (shouldMergeNewDefaults) {
+            safeStorageSet(STORAGE_KEY_SPECIES_SYNC_REV, SPECIES_CATALOG_SYNC_REV);
+          }
         } catch (err) {
           console.error('Failed to save merged species to storage:', err);
         }
@@ -460,6 +491,7 @@ export async function getStoredSpecies(): Promise<TreeSpecies[]> {
       }
 
       // First run: save fetched defaults to local storage without re-triggering loadData event
+      safeStorageSet(STORAGE_KEY_SPECIES_SYNC_REV, SPECIES_CATALOG_SYNC_REV);
       saveStoredSpecies(cleanDefaults, false);
       return cleanDefaults;
     }
