@@ -1,0 +1,58 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Prepare signing keystore
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Build Release APK
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk FES-Library-v1.0.0.apk
+
+      - name: Remove previous GitHub releases and publish new release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done
+          TAG="v1.0.0-r${{ github.run_number }}"
+          gh release create "$TAG" "FES-Library-v1.0.0.apk" \
+            --title "FES Library Android (v1.0.0)" \
+            --notes "Native Android APK release for Department of Forestry & Environmental Science (SUST)." \
+            --latest
