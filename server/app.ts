@@ -49,10 +49,6 @@ export function createApiRouter(deps: ApiAppDependencies = {}) {
     'http://localhost',
     'http://localhost:3000',
     'capacitor://localhost',
-    'https://dhrubox7.github.io',
-    ...(process.env.CORS_ORIGIN
-      ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-      : []),
   ]);
   router.use((req, res, next) => {
     const origin = req.headers.origin;

@@ -59,12 +59,6 @@ export default defineConfig(({ command }) => {
             {
               urlPattern: /\/api\/.*/i,
               handler: 'NetworkOnly',
-              method: 'GET',
-            },
-            {
-              urlPattern: /\/api\/.*/i,
-              handler: 'NetworkOnly',
-              method: 'POST',
             },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
