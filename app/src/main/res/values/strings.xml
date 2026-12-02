@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FES Library</string>
+    <string name="department_full_name">Department of Forestry and Environmental Science</string>
+    <string name="university_full_name">Shahjalal University of Science and Technology, Sylhet</string>
+    <string name="motto">Explore. Understand. Preserve.</string>
+</resources>

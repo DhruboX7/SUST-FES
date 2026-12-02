@@ -1,0 +1,8 @@
+{
+  "name": "FES Library",
+  "description": "Digital academic library, exam bank, OBE curriculum, species herbarium, and student tools for the Department of Forestry and Environmental Science at SUST, Sylhet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
