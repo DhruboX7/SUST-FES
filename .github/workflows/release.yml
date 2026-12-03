@@ -43,12 +43,12 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate web bundle
+      - name: Build & validate web bundle
         run: |
           npm ci
+          npm run build
           npm run validate
           npm run lint
-          npm run build
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -72,17 +72,34 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Prepare signing keystore
         run: |
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           fi
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Android Release APK
         run: |
-          chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleRelease --no-daemon
+          else
+            gradle :app:assembleRelease --no-daemon
+          fi
 
       - name: Package release assets
         shell: bash
@@ -91,7 +108,7 @@ jobs:
           mkdir -p release-assets
           cp app/build/outputs/apk/release/app-release.apk "release-assets/sust-fes-library-${TAG}-android.apk"
           zip -r "release-assets/sust-fes-library-${TAG}-web.zip" \
-            dist server.js scripts package.json package-lock.json vercel.json README.md LICENSE
+            dist public server.js scripts package.json package-lock.json vercel.json README.md LICENSE
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets
 

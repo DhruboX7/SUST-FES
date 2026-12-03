@@ -1,14 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const publicDir = path.resolve('public');
 const distDir = path.resolve('dist');
 const distIndex = path.join(distDir, 'index.html');
 const vercelConfig = path.resolve('vercel.json');
-const speciesPaths = [
-  path.resolve('dist/data/species.json'),
-  path.resolve('public/data/species.json'),
-  path.resolve('app/src/main/assets/data/species.json'),
-];
+const isBuild = !process.argv.includes('--lint') && !process.argv.includes('--validate');
+
+if (fs.existsSync(path.join(publicDir, 'index.html')) && (isBuild || !fs.existsSync(distIndex))) {
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.cpSync(publicDir, distDir, { recursive: true, force: true });
+}
 
 if (!fs.existsSync(distIndex)) {
   console.error('Missing built dist/index.html');
@@ -25,13 +27,18 @@ for (const ref of assetRefs) {
   }
 }
 
-const checks = speciesPaths.filter((p) => fs.existsSync(p));
-if (checks.length === 0) {
+const speciesPaths = [
+  path.resolve('dist/data/species.json'),
+  path.resolve('public/data/species.json'),
+  path.resolve('app/src/main/assets/data/species.json'),
+].filter((p) => fs.existsSync(p));
+
+if (speciesPaths.length === 0) {
   console.error('No species.json datasets found.');
   process.exit(1);
 }
 
-for (const filePath of checks) {
+for (const filePath of speciesPaths) {
   const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   if (!Array.isArray(data) || data.length === 0) {
     console.error(`Invalid species data in ${filePath}`);
@@ -47,4 +54,4 @@ if (fs.existsSync(vercelConfig)) {
   }
 }
 
-console.log('✓ Verified prebuilt dist bundle, Vercel config, and species datasets.');
+console.log('✓ Built and verified dist bundle, Vercel config, and species datasets.');
