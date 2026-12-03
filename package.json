@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node server.js",
+    "dev": "PORT=3000 node server.js",
     "build": "node scripts/verify-dist.mjs",
-    "preview": "node server.js",
+    "preview": "PORT=3000 node server.js",
     "start": "node server.js",
     "serve": "node server.js",
     "lint": "node scripts/verify-dist.mjs --lint",

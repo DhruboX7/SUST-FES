@@ -6,7 +6,11 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const envPort = Number(process.env.PORT);
+const nginxPort = Number(process.env.NGINX_PORT);
+const defaultPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+const PORT =
+  Number.isFinite(envPort) && envPort > 0 && envPort !== nginxPort ? envPort : defaultPort;
 const HOST = process.env.HOST || '0.0.0.0';
 const distDir = path.resolve(__dirname, 'dist');
 const indexHtmlPath = path.join(distDir, 'index.html');
