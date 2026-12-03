@@ -401,7 +401,17 @@ async function main() {
     );
   }
 
-  fs.writeFileSync(SPECIES_PATH, JSON.stringify(speciesList, null, 2) + '\n', 'utf8');
+  const syncTargets = [
+    SPECIES_PATH,
+    path.resolve('dist/data/species.json'),
+    path.resolve('app/src/main/assets/data/species.json'),
+  ];
+  const serialized = JSON.stringify(speciesList, null, 2) + '\n';
+  for (const target of syncTargets) {
+    if (fs.existsSync(path.dirname(target))) {
+      fs.writeFileSync(target, serialized, 'utf8');
+    }
+  }
   console.log('\n=== Botanical Photo Enrichment Complete ===');
   console.log(`Species enriched: ${enrichedSpeciesCount}/${speciesList.length}`);
   console.log(`New Pl@ntNet plates added: ${totalAddedPlantNet}`);

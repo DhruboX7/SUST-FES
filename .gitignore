@@ -11,3 +11,4 @@ app/build/
 .env.*
 !.env.example
 .aistudio/
+node_modules/
