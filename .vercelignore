@@ -1,0 +1,14 @@
+.aistudio/
+.build-outputs/
+.github/
+.gradle/
+.kotlin/
+app/
+gradle/
+build.gradle.kts
+settings.gradle.kts
+gradle.properties
+gradlew
+debug.keystore
+debug.keystore.base64
+node_modules/
